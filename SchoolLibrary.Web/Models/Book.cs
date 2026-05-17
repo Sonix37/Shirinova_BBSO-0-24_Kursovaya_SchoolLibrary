@@ -9,7 +9,6 @@ public class Book
     public int YearPublished { get; set; }
     public BookStatus Status { get; set; } = BookStatus.Available;
 
-    // Связь N:N с жанрами
     public ICollection<BookGenre> BookGenres { get; set; } = new List<BookGenre>();
 
     // История перемещений

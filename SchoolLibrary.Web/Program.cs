@@ -3,6 +3,7 @@ using SchoolLibrary.Web.Data;
 using SchoolLibrary.Web.Services;
 using FluentValidation;
 using System;
+using SchoolLibrary.Web.Models.Validators;
 
 var builder = WebApplication.CreateBuilder(args);
 

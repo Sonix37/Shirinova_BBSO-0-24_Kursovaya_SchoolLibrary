@@ -2,16 +2,20 @@
 using SchoolLibrary.Web.Data;
 using SchoolLibrary.Web.Models;
 using SchoolLibrary.Web.Models.Dtos;
+using FluentValidation;
 
 namespace SchoolLibrary.Web.Services;
 
 public class BookService : IBookService
 {
     private readonly AppDbContext _context;
+    private readonly IValidator<Book> _validator;
 
-    public BookService(AppDbContext context)
+
+    public BookService(AppDbContext context, IValidator<Book> validator)
     {
         _context = context;
+        _validator = validator;
     }
 
     public async Task<List<Book>> GetAllBooksAsync()
@@ -23,6 +27,18 @@ public class BookService : IBookService
 
     public async Task AddBookAsync(Book book)
     {
+        // 3. ПРОВЕРЯЕМ ПРАВИЛА ПЕРЕД СОХРАНЕНИЕМ
+        var validationResult = await _validator.ValidateAsync(book);
+
+        if (!validationResult.IsValid)
+        {
+            // Если есть ошибки, собираем их в одну строку
+            var errors = string.Join("; ", validationResult.Errors.Select(e => e.ErrorMessage));
+            // И выбрасываем исключение, которое поймает интерфейс
+            throw new ValidationException(errors);
+        }
+
+        // 4. Сохраняем только если всё ОК
         _context.Books.Add(book);
         await _context.SaveChangesAsync();
     }
