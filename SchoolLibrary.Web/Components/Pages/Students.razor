@@ -1,0 +1,131 @@
+﻿@page "/students"
+@rendermode InteractiveServer
+@inject SchoolLibrary.Web.Services.IStudentService StudentService
+@inject NavigationManager NavigationManager
+
+<h3>👥 Зарегистрированные ученики</h3>
+<p class="text-muted">Список всех читателей школьной библиотеки.</p>
+
+<div class="row mb-3">
+    <div class="col-md-6">
+        <input @bind="_searchTerm" class="form-control" placeholder="Поиск по имени, фамилии или классу..." />
+    </div>
+    <div class="col-md-6 text-end">
+        <a href="/add-student" class="btn btn-success">➕ Зарегистрировать нового ученика</a>
+    </div>
+</div>
+
+@if (_students == null)
+{
+    <p><em>Загрузка...</em></p>
+}
+else if (!GetFilteredAndSortedStudents().Any())
+{
+    <div class="alert alert-warning">⚠️ Ученики не найдены по запросу "@_searchTerm".</div>
+}
+else
+{
+    <table class="table table-striped table-hover">
+        <thead>
+            <tr>
+                <th @onclick='() => ToggleSort("LastName")' style="cursor:pointer;">
+                    Фамилия
+                    @if (_sortColumn == "LastName")
+                    {
+                        @(_sortAsc ? "▲" : "▼")
+                    }
+                    else
+                    {
+                        <span style="opacity: 0.3;">⇅</span>
+                    }
+                </th>
+                <th @onclick='() => ToggleSort("FirstName")' style="cursor:pointer;">
+                    Имя
+                    @if (_sortColumn == "FirstName")
+                    {
+                        @(_sortAsc ? "▲" : "▼")
+                    }
+                    else
+                    {
+                        <span style="opacity: 0.3;">⇅</span>
+                    }
+                </th>
+                <th @onclick='() => ToggleSort("ClassNumber")' style="cursor:pointer;">
+                    Класс
+                    @if (_sortColumn == "ClassNumber")
+                    {
+                        @(_sortAsc ? "▲" : "▼")
+                    }
+                    else
+                    {
+                        <span style="opacity: 0.3;">⇅</span>
+                    }
+                </th>
+                
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var student in GetFilteredAndSortedStudents())
+            {
+                <tr>
+                    <td>@student.LastName</td>
+                    <td>@student.FirstName</td>
+                    <td>@student.ClassNumber</td>
+                    
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private List<SchoolLibrary.Web.Models.Student>? _students;
+    private string _searchTerm = "";
+
+    private string _sortColumn = "LastName";
+    private bool _sortAsc = true;
+
+    private IEnumerable<SchoolLibrary.Web.Models.Student> GetFilteredAndSortedStudents()
+    {
+        if (_students == null) return Enumerable.Empty<SchoolLibrary.Web.Models.Student>();
+
+        // Сначала фильтрация
+        var filtered = _students.Where(s =>
+            string.IsNullOrEmpty(_searchTerm) ||
+            s.FirstName.Contains(_searchTerm, StringComparison.OrdinalIgnoreCase) ||
+            s.LastName.Contains(_searchTerm, StringComparison.OrdinalIgnoreCase) ||
+            s.ClassNumber.Contains(_searchTerm, StringComparison.OrdinalIgnoreCase)
+        ).ToList();
+
+        // Потом сортировка
+        return _sortColumn switch
+        {
+            "LastName" => _sortAsc ? filtered.OrderBy(s => s.LastName) : filtered.OrderByDescending(s => s.LastName),
+            "FirstName" => _sortAsc ? filtered.OrderBy(s => s.FirstName) : filtered.OrderByDescending(s => s.FirstName),
+            "ClassNumber" => _sortAsc ? filtered.OrderBy(s => s.ClassNumber) : filtered.OrderByDescending(s => s.ClassNumber),
+            _ => filtered.OrderBy(s => s.LastName)
+        };
+    }
+
+    private void ToggleSort(string column)
+    {
+        if (_sortColumn == column)
+        {
+            _sortAsc = !_sortAsc;
+        }
+        else
+        {
+            _sortColumn = column;
+            _sortAsc = true;
+        }
+    }
+
+    
+
+    protected override async Task OnInitializedAsync()
+    {
+        _students = await StudentService.GetAllStudentsAsync();
+    }
+
+    
+}

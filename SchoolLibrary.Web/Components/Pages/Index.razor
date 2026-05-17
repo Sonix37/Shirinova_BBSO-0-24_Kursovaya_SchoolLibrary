@@ -1,0 +1,157 @@
+﻿@page "/"
+@rendermode InteractiveServer
+
+<!-- Подключаем Bootstrap Icons -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css" />
+
+<style>
+    .hero-section {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        padding: 60px 0;
+        margin-bottom: 40px;
+        border-radius: 0 0 50px 50px;
+    }
+
+    .feature-card {
+        transition: transform 0.3s ease, box-shadow 0.3s ease;
+        border: none;
+        border-radius: 20px;
+        box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+    }
+
+        .feature-card:hover {
+            transform: translateY(-10px);
+            box-shadow: 0 20px 40px rgba(0,0,0,0.15);
+        }
+
+    .feature-icon {
+        font-size: 3rem;
+        margin-bottom: 20px;
+    }
+
+    .stats-card {
+        background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+        color: white;
+        border-radius: 15px;
+        padding: 30px;
+        text-align: center;
+    }
+</style>
+
+<!-- Hero Section -->
+<div class="hero-section text-center">
+    <div class="container">
+        <h1 class="display-3 fw-bold mb-3">
+            <i class="bi bi-book-half"></i> Школьная библиотека
+        </h1>
+        <p class="lead fs-4">Современная система учета и перемещения книг</p>
+        <p class="fs-5 opacity-75">Быстрый поиск, удобная выдача, полная история</p>
+    </div>
+</div>
+
+<div class="container">
+    <!-- Stats Section -->
+    <div class="row mb-5">
+        <div class="col-md-4 mb-3">
+            <div class="stats-card">
+                <i class="bi bi-bookshelf fs-1"></i>
+                <h3 class="mt-3">25+ книг</h3>
+                <p>В каталоге</p>
+            </div>
+        </div>
+        <div class="col-md-4 mb-3">
+            <div class="stats-card" style="background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);">
+                <i class="bi bi-people fs-1"></i>
+                <h3 class="mt-3">8+ учеников</h3>
+                <p>Зарегистрировано</p>
+            </div>
+        </div>
+        <div class="col-md-4 mb-3">
+            <div class="stats-card" style="background: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%);">
+                <i class="bi bi-check-circle fs-1"></i>
+                <h3 class="mt-3">Активно</h3>
+                <p>Выдано книг</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Features Section -->
+    <h2 class="text-center mb-5 fw-bold">Основные возможности</h2>
+
+    <div class="row g-4">
+        <div class="col-md-6">
+            <div class="card feature-card h-100">
+                <div class="card-body text-center p-5">
+                    <div class="feature-icon text-primary">
+                        <i class="bi bi-search"></i>
+                    </div>
+                    <h3 class="card-title h4 mb-3">📖 Каталог книг</h3>
+                    <p class="card-text text-muted">
+                        Просмотрите весь список доступных книг с фильтрацией по названию,
+                        автору и жанру. Увидьте статус каждой книги и текущего владельца.
+                    </p>
+                    <a href="/books" class="btn btn-primary btn-lg rounded-pill px-4">
+                        Перейти к каталогу <i class="bi bi-arrow-right"></i>
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-6">
+            <div class="card feature-card h-100" style="border-left: 5px solid #28a745;">
+                <div class="card-body text-center p-5">
+                    <div class="feature-icon text-success">
+                        <i class="bi bi-plus-circle"></i>
+                    </div>
+                    <h3 class="card-title h4 mb-3">➕ Добавить книгу</h3>
+                    <p class="card-text text-muted">
+                        Библиотекарь может быстро добавить новую книгу в базу данных
+                        с указанием всех необходимых реквизитов: ISBN, год издания, жанр.
+                    </p>
+                    <a href="/add-book" class="btn btn-success btn-lg rounded-pill px-4">
+                        Добавить книгу <i class="bi bi-arrow-right"></i>
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-6">
+            <div class="card feature-card h-100" style="border-left: 5px solid #ffc107;">
+                <div class="card-body text-center p-5">
+                    <div class="feature-icon text-warning">
+                        <i class="bi bi-people"></i>
+                    </div>
+                    <h3 class="card-title h4 mb-3">👥 Управление учениками</h3>
+                    <p class="card-text text-muted">
+                        Регистрация новых читателей, поиск по базе, просмотр истории
+                        выдач для каждого ученика.
+                    </p>
+                    <a href="/students" class="btn btn-warning btn-lg rounded-pill px-4">
+                        Список учеников <i class="bi bi-arrow-right"></i>
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-6">
+            <div class="card feature-card h-100" style="border-left: 5px solid #17a2b8;">
+                <div class="card-body text-center p-5">
+                    <div class="feature-icon text-info">
+                        <i class="bi bi-arrow-repeat"></i>
+                    </div>
+                    <h3 class="card-title h4 mb-3">🔄 Выдача и возврат</h3>
+                    <p class="card-text text-muted">
+                        Оформление выдачи книг ученикам, отслеживание активных выдач,
+                        полная история перемещений каждой книги.
+                    </p>
+                    <a href="/movements" class="btn btn-info btn-lg rounded-pill px-4">
+                        Активные выдачи <i class="bi bi-arrow-right"></i>
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    
+</div>

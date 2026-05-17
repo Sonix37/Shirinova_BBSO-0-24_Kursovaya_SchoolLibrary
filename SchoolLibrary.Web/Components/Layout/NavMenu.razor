@@ -1,0 +1,40 @@
+﻿<div class="top-row ps-3 navbar navbar-dark">
+    <div class="container-fluid">
+        <a class="navbar-brand" href="">SchoolLibrary</a>
+    </div>
+</div>
+
+
+<div class="nav-scrollable" onclick="document.querySelector('.navbar-toggler').click()">
+    <nav class="flex-column">
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="" Match="NavLinkMatch.All">
+                <span class="bi bi-house-door-fill-nav-menu" aria-hidden="true"></span> Главная
+            </NavLink>
+        </div>
+
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="books">
+                <span class="bi bi-list-nested-nav-menu" aria-hidden="true"></span> Каталог книг
+            </NavLink>
+        </div>
+
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="add-book">
+                <span class="bi bi-plus-circle-fill-nav-menu" aria-hidden="true"></span> Добавить книгу
+            </NavLink>
+        </div>
+
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="students">
+                <span class="bi bi-people-fill-nav-menu" aria-hidden="true"></span> Ученики
+            </NavLink>
+        </div>
+
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="movements">
+                <span class="bi bi-arrow-return-left-nav-menu" aria-hidden="true"></span> Возврат книг
+            </NavLink>
+        </div>
+    </nav>
+</div>

@@ -1,0 +1,392 @@
+﻿@page "/movements"
+@page "/movements/issue"
+@rendermode InteractiveServer
+@inject SchoolLibrary.Web.Services.IBookService BookService
+@inject SchoolLibrary.Web.Services.IStudentService StudentService
+@inject NavigationManager NavigationManager
+
+<h3>📋 Активные выдачи книг</h3>
+<p class="text-muted">Здесь отображаются книги, которые находятся на руках у учеников.</p>
+
+<div class="row mb-3">
+    <div class="col-md-6">
+        <input @bind="_searchTerm" class="form-control" placeholder="Поиск по книге, ученику или классу..." />
+    </div>
+    <div class="col-md-6 text-end">
+        <button class="btn btn-success me-2" @onclick="OpenIssueModal">
+            ➕ Выдать книгу
+        </button>
+        <button class="btn btn-outline-secondary" @onclick="ToggleShowHistory">
+            @(_showHistory ? "Скрыть историю" : "Показать историю возвратов")
+        </button>
+    </div>
+</div>
+
+@if (_movements == null)
+{
+    <p><em>Загрузка данных...</em></p>
+}
+else if (!GetFilteredMovements().Any())
+{
+    <div class="alert alert-success">
+        ✅ Все книги находятся в библиотеке. Активных выдач нет.
+    </div>
+}
+else
+{
+    <!-- Статистика -->
+    <div class="row mb-4">
+        <div class="col-md-4">
+            <div class="card bg-warning text-white">
+                <div class="card-body text-center">
+                    <h3>@GetFilteredMovements().Count()</h3>
+                    <p>Активных выдач</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card bg-info text-white">
+                <div class="card-body text-center">
+                    <h3>@GetFilteredMovements().GroupBy(m => m.StudentId).Count()</h3>
+                    <p>Учеников взяли книги</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card bg-danger text-white">
+                <div class="card-body text-center">
+                    <h3>@GetFilteredMovements().Count(m => IsOverdue(m))</h3>
+                    <p>Просрочено (>14 дней)</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Таблица активных выдач -->
+    <table class="table table-striped table-hover">
+        <thead>
+            <tr>
+                <th @onclick='() => ToggleSort("BookTitle")' style="cursor:pointer;">
+                    Книга
+                    @if (_sortColumn == "BookTitle")
+                    {
+                        @(_sortAsc ? "▲" : "▼")
+                    }
+                    else
+                    {
+                        <span style="opacity: 0.3;">⇅</span>
+                    }
+                </th>
+                <th @onclick='() => ToggleSort("StudentName")' style="cursor:pointer;">
+                    Ученик
+                    @if (_sortColumn == "StudentName")
+                    {
+                        @(_sortAsc ? "▲" : "▼")
+                    }
+                    else
+                    {
+                        <span style="opacity: 0.3;">⇅</span>
+                    }
+                </th>
+                <th @onclick='() => ToggleSort("ClassNumber")' style="cursor:pointer;">
+                    Класс
+                    @if (_sortColumn == "ClassNumber")
+                    {
+                        @(_sortAsc ? "▲" : "▼")
+                    }
+                    else
+                    {
+                        <span style="opacity: 0.3;">⇅</span>
+                    }
+                </th>
+                <th @onclick='() => ToggleSort("IssueDate")' style="cursor:pointer;">
+                    Дата выдачи
+                    @if (_sortColumn == "IssueDate")
+                    {
+                        @(_sortAsc ? "▲" : "▼")
+                    }
+                    else
+                    {
+                        <span style="opacity: 0.3;">⇅</span>
+                    }
+                </th>
+                <th>Срок</th>
+                <th>Действия</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var move in GetSortedMovements())
+            {
+                var isOverdue = IsOverdue(move);
+                var daysHeld = (DateTime.UtcNow - move.IssueDate).TotalDays;
+
+                <tr class="@(isOverdue ? "table-danger" : "")">
+                    <td>
+                        <strong>@move.Book?.Title</strong><br />
+                        <small class="text-muted">@move.Book?.Author</small>
+                    </td>
+                    <td>@move.Student?.LastName @move.Student?.FirstName</td>
+                    <td><span class="badge bg-secondary">@(move.Student?.ClassNumber ?? "")</span></td>
+                    <td>@move.IssueDate.ToString("dd.MM.yyyy HH:mm")</td>
+                    <td>
+                        @if (isOverdue)
+                        {
+                            <span class="badge bg-danger">Просрочено<br /><small>@((int)daysHeld) дн.</small></span>
+                        }
+                        else
+                        {
+                            <span class="badge bg-success">@(14 - (int)daysHeld) дн.</span>
+                        }
+                    </td>
+                    <td>
+                        <button class="btn btn-sm btn-outline-primary" @onclick="() => ConfirmReturn(move.Id)">
+                            🔄 Вернуть
+                        </button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+<!-- Модальное окно выдачи книги -->
+@if (_showIssueBookModal)
+{
+    <div class="modal fade show d-block" tabindex="-1" style="background: rgba(0,0,0,0.5);">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">📖 Выдача книги</h5>
+                    <button type="button" class="btn-close" @onclick="CloseIssueModal"></button>
+                </div>
+                <div class="modal-body">
+                    @if (_availableBooks != null && _availableBooks.Any())
+                    {
+                        <div class="mb-3">
+                            <label class="form-label">Выберите книгу:</label>
+                            <select @bind="_selectedBookForIssue" class="form-select">
+                                <option value="0">-- Выберите книгу --</option>
+                                @foreach (var book in _availableBooks.OrderBy(b => b.Title))
+                                {
+                                    <option value="@book.Id">@book.Title - @book.Author</option>
+                                }
+                            </select>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">Выберите ученика:</label>
+                            <select @bind="_selectedStudentForIssue" class="form-select">
+                                <option value="0">-- Выберите ученика --</option>
+                                @foreach (var student in _students.OrderBy(s => s.LastName))
+                                {
+                                    <option value="@student.Id">@student.LastName @student.FirstName (@student.ClassNumber)</option>
+                                }
+                            </select>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="alert alert-warning">
+                            ⚠️ Все книги в данный момент выданы или отсутствуют в каталоге.
+                        </div>
+                    }
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-secondary" @onclick="CloseIssueModal">Отмена</button>
+                    <button class="btn btn-success" @onclick="ConfirmIssueBook" disabled="@(_selectedBookForIssue == 0 || _selectedStudentForIssue == 0)">
+                        Выдать книгу
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+<!-- История возвратов (опционально) -->
+@if (_showHistory && _completedMovements != null && _completedMovements.Any())
+{
+    <h4 class="mt-5">📚 История возвратов</h4>
+    <table class="table table-sm">
+        <thead>
+            <tr>
+                <th>Книга</th>
+                <th>Ученик</th>
+                <th>Выдана</th>
+                <th>Возвращена</th>
+                <th>Дней</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var move in _completedMovements.Take(10).Where(m => m.ReturnDate.HasValue))
+            {
+                var daysHeld = (move.ReturnDate!.Value - move.IssueDate).TotalDays;
+                <tr>
+                    <td>@move.Book?.Title</td>
+                    <td>@move.Student?.LastName @move.Student?.FirstName</td>
+                    <td>@move.IssueDate.ToString("dd.MM.yyyy")</td>
+                    <td>@move.ReturnDate.Value.ToString("dd.MM.yyyy")</td>
+                    <td>@((int)daysHeld)</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    public string? issue { get; set; }
+    private List<SchoolLibrary.Web.Models.Movement>? _movements;
+    private List<SchoolLibrary.Web.Models.Movement>? _completedMovements;
+    private List<SchoolLibrary.Web.Models.Dtos.BookWithCurrentHolderDto>? _availableBooks;
+    private List<SchoolLibrary.Web.Models.Student>? _students;
+    private string _searchTerm = "";
+    private bool _showHistory = false;
+
+    // Для выдачи книги
+    private bool _showIssueBookModal;
+    private int _selectedBookForIssue;
+    private int _selectedStudentForIssue;
+
+    private string _sortColumn = "IssueDate";
+    private bool _sortAsc = false; // По умолчанию новые сверху
+
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadMovements();
+        await LoadAvailableBooksAndStudents();
+
+        // Если в URL есть ?issue=true, открываем модальное окно
+        var uri = NavigationManager.ToAbsoluteUri(NavigationManager.Uri);
+        var queryParams = System.Web.HttpUtility.ParseQueryString(uri.Query);
+        if (queryParams["issue"] == "true")
+        {
+            OpenIssueModal();
+        }
+    }
+
+    private async Task LoadAvailableBooksAndStudents()
+    {
+        _availableBooks = await BookService.GetAllBooksWithHoldersAsync();
+        _availableBooks = _availableBooks.Where(b => b.Status == SchoolLibrary.Web.Models.BookStatus.Available).ToList();
+        _students = await StudentService.GetAllStudentsAsync();
+    }
+
+    private async Task LoadMovements()
+    {
+        _movements = await BookService.GetActiveMovementsAsync();
+        _completedMovements = await BookService.GetCompletedMovementsAsync();
+    }
+
+    private IEnumerable<SchoolLibrary.Web.Models.Movement> GetFilteredMovements()
+    {
+        if (_movements == null) return Enumerable.Empty<SchoolLibrary.Web.Models.Movement>();
+
+        return _movements.Where(m =>
+            string.IsNullOrEmpty(_searchTerm) ||
+            (m.Book?.Title != null && m.Book.Title.Contains(_searchTerm, StringComparison.OrdinalIgnoreCase)) ||
+            (m.Book?.Author != null && m.Book.Author.Contains(_searchTerm, StringComparison.OrdinalIgnoreCase)) ||
+            (m.Student?.FirstName != null && m.Student.FirstName.Contains(_searchTerm, StringComparison.OrdinalIgnoreCase)) ||
+            (m.Student?.LastName != null && m.Student.LastName.Contains(_searchTerm, StringComparison.OrdinalIgnoreCase)) ||
+            (m.Student?.ClassNumber != null && m.Student.ClassNumber.Contains(_searchTerm, StringComparison.OrdinalIgnoreCase))
+        );
+    }
+
+    private IEnumerable<SchoolLibrary.Web.Models.Movement> GetSortedMovements()
+    {
+        var filtered = GetFilteredMovements();
+
+        return _sortColumn switch
+        {
+            "BookTitle" => _sortAsc
+                ? filtered.OrderBy(m => m.Book?.Title)
+                : filtered.OrderByDescending(m => m.Book?.Title),
+            "StudentName" => _sortAsc
+                ? filtered.OrderBy(m => m.Student?.LastName)
+                : filtered.OrderByDescending(m => m.Student?.LastName),
+            "ClassNumber" => _sortAsc
+                ? filtered.OrderBy(m => m.Student?.ClassNumber)
+                : filtered.OrderByDescending(m => m.Student?.ClassNumber),
+            "IssueDate" => _sortAsc
+                ? filtered.OrderBy(m => m.IssueDate)
+                : filtered.OrderByDescending(m => m.IssueDate),
+            _ => filtered.OrderByDescending(m => m.IssueDate)
+        };
+    }
+
+    private bool IsOverdue(SchoolLibrary.Web.Models.Movement movement)
+    {
+        return (DateTime.UtcNow - movement.IssueDate).TotalDays > 14;
+    }
+
+    private void ToggleSort(string column)
+    {
+        if (_sortColumn == column)
+        {
+            _sortAsc = !_sortAsc;
+        }
+        else
+        {
+            _sortColumn = column;
+            _sortAsc = true;
+        }
+    }
+
+    private void ToggleShowHistory()
+    {
+        _showHistory = !_showHistory;
+    }
+
+    private void OpenIssueModal()
+    {
+        _selectedBookForIssue = 0;
+        _selectedStudentForIssue = 0;
+        _showIssueBookModal = true;
+    }
+
+    private void CloseIssueModal()
+    {
+        _showIssueBookModal = false;
+    }
+
+    private async Task ConfirmIssueBook()
+    {
+        if (_selectedBookForIssue == 0 || _selectedStudentForIssue == 0) return;
+
+        try
+        {
+            await BookService.IssueBookAsync(_selectedBookForIssue, _selectedStudentForIssue);
+            await LoadMovements();
+            await LoadAvailableBooksAndStudents();
+            CloseIssueModal();
+            StateHasChanged();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Ошибка при выдаче: {ex.Message}");
+            await JSRuntime.InvokeVoidAsync("alert", $"Ошибка: {ex.Message}");
+        }
+    }
+
+    private async Task ConfirmReturn(int movementId)
+    {
+        var confirmed = await JSRuntime.InvokeAsync<bool>("confirm", "Подтвердите возврат книги в библиотеку.");
+
+        if (confirmed)
+        {
+            try
+            {
+                await BookService.ReturnBookAsync(movementId);
+                await LoadMovements();
+                await LoadAvailableBooksAndStudents();
+                StateHasChanged();
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Ошибка при возврате: {ex.Message}");
+                await JSRuntime.InvokeVoidAsync("alert", $"Ошибка: {ex.Message}");
+            }
+        }
+    }
+
+    [Inject] private Microsoft.JSInterop.IJSRuntime JSRuntime { get; set; } = default!;
+}

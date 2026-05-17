@@ -1,0 +1,36 @@
+﻿# Git
+.git
+.gitignore
+
+# Docker
+Dockerfile
+docker-compose.yml
+.dockerignore
+
+# Build results
+bin/
+obj/
+*/bin/
+*/obj/
+
+# IDE
+.vs/
+.vscode/
+.idea/
+*.suo
+*.user
+
+# Documentation
+README.md
+docs/
+
+# Database
+*.db
+*.db-journal
+
+# Logs
+*.log
+logs/
+
+# Test results
+TestResults/

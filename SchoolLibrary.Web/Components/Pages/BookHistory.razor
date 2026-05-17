@@ -1,0 +1,88 @@
+﻿@page "/book-history/{bookId:int}"
+@rendermode InteractiveServer
+@inject SchoolLibrary.Web.Services.IBookService BookService
+@inject NavigationManager NavigationManager
+
+<h3>📜 История перемещений книги</h3>
+
+@if (_book == null)
+{
+    <p><em>Загрузка...</em></p>
+}
+else
+{
+    <div class="card mb-4">
+        <div class="card-body">
+            <h5 class="card-title">@_book.Title</h5>
+            <p class="card-text">
+                <strong>Автор:</strong> @_book.Author<br />
+                <strong>ISBN:</strong> @_book.ISBN<br />
+                <strong>Год издания:</strong> @_book.YearPublished<br />
+                <strong>Жанры:</strong> @string.Join(", ", _book.BookGenres.Select(bg => bg.Genre?.Name))
+            </p>
+        </div>
+    </div>
+
+    <h4>История выдач:</h4>
+
+    @if (!_movements.Any())
+    {
+        <div class="alert alert-info">
+            📖 Эта книга ещё ни разу не выдавалась.
+        </div>
+    }
+    else
+    {
+        <table class="table table-sm">
+            <thead>
+                <tr>
+                    <th>Ученик</th>
+                    <th>Класс</th>
+                    <th>Дата выдачи</th>
+                    <th>Дата возврата</th>
+                    <th>Статус</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var move in _movements.OrderByDescending(m => m.IssueDate))
+                {
+                    <tr>
+                        <td>@move.Student?.LastName @move.Student?.FirstName</td>
+                        <td>@move.Student?.ClassNumber</td>
+                        <td>@move.IssueDate.ToString("dd.MM.yyyy HH:mm")</td>
+                        <td>
+                            @(move.ReturnDate.HasValue ? move.ReturnDate.Value.ToString("dd.MM.yyyy HH:mm") : "—")
+                        </td>
+                        <td>
+                            @if (move.ReturnDate.HasValue)
+                            {
+                                <span class="badge bg-success">Возвращена</span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-warning">На руках</span>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+
+    <a href="/books" class="btn btn-secondary mt-3">← Вернуться к каталогу</a>
+}
+
+@code {
+    [Parameter] public int BookId { get; set; }
+    private SchoolLibrary.Web.Models.Book? _book;
+    private List<SchoolLibrary.Web.Models.Movement> _movements = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        _book = await BookService.GetBookByIdAsync(BookId);
+        if (_book != null)
+        {
+            _movements = _book.Movements.ToList();
+        }
+    }
+}

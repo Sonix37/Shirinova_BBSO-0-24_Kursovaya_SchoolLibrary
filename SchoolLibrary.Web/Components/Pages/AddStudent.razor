@@ -1,0 +1,61 @@
+﻿@page "/add-student"
+@rendermode InteractiveServer
+
+<!-- Подключаем сервисы и навигацию -->
+@inject SchoolLibrary.Web.Services.IStudentService StudentService
+@inject Microsoft.AspNetCore.Components.NavigationManager NavigationManager
+
+<h3>📝 Регистрация нового ученика</h3>
+
+<EditForm Model="@_student" OnValidSubmit="@HandleValidSubmit">
+    <DataAnnotationsValidator />
+    <ValidationSummary class="alert alert-danger" />
+
+    <div class="form-group mb-3">
+        <label for="firstName">Имя:</label>
+        <InputText @bind-Value="_student.FirstName" id="firstName" class="form-control" placeholder="Иван" />
+    </div>
+
+    <div class="form-group mb-3">
+        <label for="lastName">Фамилия:</label>
+        <InputText @bind-Value="_student.LastName" id="lastName" class="form-control" placeholder="Петров" />
+    </div>
+
+    <div class="form-group mb-3">
+        <label for="classNumber">Класс:</label>
+        <InputText @bind-Value="_student.ClassNumber" id="classNumber" class="form-control" placeholder="9А" />
+        <small class="form-text text-muted">Формат: номер + буква (например, 9А, 10Б)</small>
+    </div>
+
+    <button type="submit" class="btn btn-primary">Зарегистрировать</button>
+    <a href="/students" class="btn btn-secondary ms-2">Отмена</a>
+</EditForm>
+
+@code {
+    // Инициализируем пустой объект студента
+    private SchoolLibrary.Web.Models.Student _student = new();
+
+    /// <summary>
+    /// Обработчик успешной отправки формы.
+    /// Вызывает сервис для добавления студента в БД и перенаправляет на список.
+    /// </summary>
+    private async Task HandleValidSubmit()
+    {
+        try
+        {
+            // Вызываем метод сервиса через DI
+            await StudentService.AddStudentAsync(_student);
+
+            // Перенаправляем пользователя на страницу списка студентов
+            NavigationManager.NavigateTo("/students");
+        }
+        catch (Exception ex)
+        {
+            // Логируем ошибку в консоль разработчика (F12)
+            Console.WriteLine($"Ошибка при регистрации ученика: {ex.Message}");
+
+            // В реальном проекте здесь можно показать пользователю уведомление (Toast/Alert)
+            // Например, через компонент <MudSnackbar> или простой div с классом alert-danger
+        }
+    }
+}

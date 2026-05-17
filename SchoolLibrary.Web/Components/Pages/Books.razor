@@ -1,0 +1,244 @@
+﻿@page "/books"
+@rendermode InteractiveServer
+@inject SchoolLibrary.Web.Services.IBookService BookService
+@inject SchoolLibrary.Web.Services.IStudentService StudentService
+@inject NavigationManager NavigationManager
+
+<h3>📚 Каталог книг</h3>
+
+<div class="row mb-3">
+    <div class="col-md-6">
+        <input @bind="_searchTerm" class="form-control" placeholder="Поиск по названию, автору или ISBN..." />
+    </div>
+    <div class="col-md-6 text-end">
+        <a href="/add-book" class="btn btn-primary">➕ Добавить книгу</a>
+    </div>
+</div>
+
+@if (_books == null)
+{
+    <p><em>Загрузка каталога...</em></p>
+}
+else
+{
+    <table class="table table-striped table-hover">
+        <thead>
+            <tr>
+                <th @onclick='() => ToggleSort("Title")' style="cursor:pointer;">
+                    Название
+                    @if (_sortColumn == "Title")
+                    {
+                        @(_sortAsc ? "▲" : "▼")
+                    }
+                    else
+                    {
+                        <span style="opacity: 0.3;">⇅</span>
+                    }
+                </th>
+                <th @onclick='() => ToggleSort("Author")' style="cursor:pointer;">
+                    Автор
+                    @if (_sortColumn == "Author")
+                    {
+                        @(_sortAsc ? "▲" : "▼")
+                    }
+                    else
+                    {
+                        <span style="opacity: 0.3;">⇅</span>
+                    }
+                </th>
+                <th>Жанр</th>
+                <th @onclick='() => ToggleSort("Status")' style="cursor:pointer;">
+                    Статус
+                    @if (_sortColumn == "Status")
+                    {
+                        @(_sortAsc ? "▲" : "▼")
+                    }
+                    else
+                    {
+                        <span style="opacity: 0.3;">⇅</span>
+                    }
+                </th>
+                <th @onclick='() => ToggleSort("CurrentHolderName")' style="cursor:pointer;">
+                    Текущий владелец
+                    @if (_sortColumn == "CurrentHolderName")
+                    {
+                        @(_sortAsc ? "▲" : "▼")
+                    }
+                    else
+                    {
+                        <span style="opacity: 0.3;">⇅</span>
+                    }
+                </th>
+                
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var book in GetFilteredAndSortedBooks())
+            {
+                <tr>
+                    <td>
+                        <a href="#" @onclick="() => ShowBookHistory(book.Id)" style="text-decoration: underline; color: blue;">
+                            @book.Title
+                        </a>
+                    </td>
+                    <td>@book.Author</td>
+                    <td>@string.Join(", ", book.BookGenres.Select(bg => bg.Genre?.Name))</td>
+                    <td>
+                        <span class="badge @(book.Status == SchoolLibrary.Web.Models.BookStatus.Available ? "bg-success" : "bg-warning")">
+                            @book.Status
+                        </span>
+                    </td>
+                    <td>
+                        @if (!string.IsNullOrEmpty(book.CurrentHolderName))
+                        {
+                            <div>
+                                <strong>@book.CurrentHolderName</strong><br />
+                                <small class="text-muted">Класс: @book.CurrentHolderClass</small><br />
+                                <small class="text-muted">Выдана: @book.IssueDate?.ToString("dd.MM.yyyy")</small>
+                            </div>
+                        }
+                        else
+                        {
+                            <span class="text-muted">—</span>
+                        }
+                    </td>
+                    <td>
+                        @if (book.Status == SchoolLibrary.Web.Models.BookStatus.Available)
+                        {
+                            <button class="btn btn-sm btn-outline-success" @onclick="() => OpenIssueModal(book.Id)">Выдать</button>
+                        }
+                        else
+                        {
+                            <button class="btn btn-sm btn-outline-secondary" disabled>Недоступна</button>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+<!-- Модальное окно выдачи -->
+@if (_showIssueModal)
+{
+    <div class="modal fade show d-block" tabindex="-1" style="background: rgba(0,0,0,0.5);">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">📖 Выдача книги: @_selectedBook?.Title</h5>
+                    <button type="button" class="btn-close" @onclick="CloseIssueModal"></button>
+                </div>
+                <div class="modal-body">
+                    <label class="form-label">Выберите ученика:</label>
+                    <select @bind="_selectedStudentId" class="form-select">
+                        <option value="0">-- Выберите --</option>
+                        @foreach (var student in _students)
+                        {
+                            <option value="@student.Id">@student.LastName @student.FirstName (@student.ClassNumber)</option>
+                        }
+                    </select>
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-secondary" @onclick="CloseIssueModal">Отмена</button>
+                    <button class="btn btn-success" @onclick="ConfirmIssue" disabled="@(_selectedStudentId == 0)">Подтвердить выдачу</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private List<SchoolLibrary.Web.Models.Dtos.BookWithCurrentHolderDto>? _books;
+    private List<SchoolLibrary.Web.Models.Student>? _students;
+    private string _searchTerm = "";
+
+    // Сортировка
+    private string _sortColumn = "Title";
+    private bool _sortAsc = true;
+
+    // Модальное окно выдачи
+    private bool _showIssueModal;
+    private int _selectedBookId;
+    private int _selectedStudentId;
+    private SchoolLibrary.Web.Models.Dtos.BookWithCurrentHolderDto? _selectedBook;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _books = await BookService.GetAllBooksWithHoldersAsync();
+        _students = await StudentService.GetAllStudentsAsync();
+    }
+
+    private IEnumerable<SchoolLibrary.Web.Models.Dtos.BookWithCurrentHolderDto> GetFilteredAndSortedBooks()
+    {
+        if (_books == null) return Enumerable.Empty<SchoolLibrary.Web.Models.Dtos.BookWithCurrentHolderDto>();
+
+        // Сначала фильтрация
+        var filtered = _books.Where(b =>
+            string.IsNullOrEmpty(_searchTerm) ||
+            b.Title.Contains(_searchTerm, StringComparison.OrdinalIgnoreCase) ||
+            b.Author.Contains(_searchTerm, StringComparison.OrdinalIgnoreCase) ||
+            b.ISBN.Contains(_searchTerm, StringComparison.OrdinalIgnoreCase)
+        ).ToList();
+
+        // Потом сортировка
+        return _sortColumn switch
+        {
+            "Title" => _sortAsc ? filtered.OrderBy(b => b.Title) : filtered.OrderByDescending(b => b.Title),
+            "Author" => _sortAsc ? filtered.OrderBy(b => b.Author) : filtered.OrderByDescending(b => b.Author),
+            "Status" => _sortAsc ? filtered.OrderBy(b => b.Status) : filtered.OrderByDescending(b => b.Status),
+            "CurrentHolderName" => _sortAsc
+                ? filtered.OrderBy(b => b.CurrentHolderName ?? "")
+                : filtered.OrderByDescending(b => b.CurrentHolderName ?? ""),
+            _ => filtered.OrderBy(b => b.Title)
+        };
+    }
+
+    private void ToggleSort(string column)
+    {
+        if (_sortColumn == column)
+        {
+            _sortAsc = !_sortAsc; // Меняем направление
+        }
+        else
+        {
+            _sortColumn = column; // Новая колонка
+            _sortAsc = true; // По умолчанию по возрастанию
+        }
+    }
+
+    private void OpenIssueModal(int bookId)
+    {
+        _selectedBookId = bookId;
+        _selectedBook = _books?.FirstOrDefault(b => b.Id == bookId);
+        _selectedStudentId = 0;
+        _showIssueModal = true;
+    }
+
+    private void CloseIssueModal()
+    {
+        _showIssueModal = false;
+    }
+
+    private async Task ConfirmIssue()
+    {
+        if (_selectedStudentId == 0) return;
+        try
+        {
+            await BookService.IssueBookAsync(_selectedBookId, _selectedStudentId);
+            _books = await BookService.GetAllBooksWithHoldersAsync();
+            CloseIssueModal();
+            StateHasChanged();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Ошибка выдачи: {ex.Message}");
+        }
+    }
+
+    private void ShowBookHistory(int bookId)
+    {
+        NavigationManager.NavigateTo($"/book-history/{bookId}");
+    }
+
+   
+}
